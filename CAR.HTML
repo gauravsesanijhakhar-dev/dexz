@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>NITRO GLITCH 2026</title>
+    <style>
+        body { margin: 0; background: #050505; color: #0ff; font-family: 'Courier New', monospace; overflow: hidden; display: flex; justify-content: center; align-items: center; height: 100vh; }
+        #ui { position: absolute; top: 20px; width: 360px; display: flex; justify-content: space-between; pointer-events: none; z-index: 10; }
+        .gauge { background: rgba(0,255,255,0.1); border: 1px solid #0ff; height: 10px; width: 100px; margin-top: 5px; }
+        #nitro-bar { background: #0ff; height: 100%; width: 100%; transition: width 0.1s; }
+        canvas { border: 2px solid #0ff; box-shadow: 0 0 20px #0ff; background: #000; }
+        .msg { position: absolute; text-align: center; width: 100%; top: 50%; transform: translateY(-50%); font-size: 24px; display: none; text-shadow: 0 0 10px #0ff; }
+    </style>
+</head>
+<body>
+    <div id="ui">
+        <div>SCORE: <span id="score">0</span></div>
+        <div>NITRO
+            <div class="gauge"><div id="nitro-bar"></div></div>
+        </div>
+    </div>
+    <div id="game-over" class="msg">CRITICAL FAILURE<br>PRESS R TO REBOOT</div>
+    <canvas id="c" width="400" height="700"></canvas>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const nitroBar = document.getElementById('nitro-bar');
+const scoreDisp = document.getElementById('score');
+
+// Game State
+let state = {
+    score: 0,
+    speed: 5,
+    nitro: 100,
+    isNitro: false,
+    over: false,
+    stars: []
+};
+
+const player = { x: 175, y: 550, w: 45, h: 80, targetX: 175 };
+const enemies = [];
+const keys = {};
+
+// Create background stars
+for(let i=0; i<50; i++) state.stars.push({x: Math.random()*400, y: Math.random()*700, s: Math.random()*3});
+
+function drawCar(x, y, color, isPlayer) {
+    ctx.shadowBlur = isPlayer ? 15 : 5;
+    ctx.shadowColor = color;
+    
+    // Body
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, 45, 80);
+    
+    // Cockpit
+    ctx.fillStyle = "#000";
+    ctx.fillRect(x+10, y+20, 25, 30);
+    
+    // Neon Lights
+    ctx.fillStyle = "#fff";
+    if (isPlayer && state.isNitro) ctx.fillStyle = "#f0f";
+    ctx.fillRect(x+5, y, 10, 5); // Left headlight
+    ctx.fillRect(x+30, y, 10, 5); // Right headlight
+    
+    // Tail lights
+    ctx.fillStyle = "#f00";
+    ctx.fillRect(x+5, y+75, 10, 5);
+    ctx.fillRect(x+30, y+75, 10, 5);
+    
+    ctx.shadowBlur = 0;
+}
+
+function update() {
+    if (state.over) return;
+
+    // Input Logic
+    if (keys['ArrowLeft'] && player.x > 10) player.x -= 8;
+    if (keys['ArrowRight'] && player.x < 345) player.x += 8;
+    
+    state.isNitro = (keys['ArrowUp'] || keys['Space']) && state.nitro > 0;
+    
+    let currentSpeed = state.isNitro ? state.speed * 2 : state.speed;
+    if (state.isNitro) {
+        state.nitro -= 0.5;
+        state.score += 2;
+    } else {
+        if (state.nitro < 100) state.nitro += 0.1;
+        state.score += 1;
+    }
+
+    nitroBar.style.width = state.nitro + "%";
+    scoreDisp.innerText = Math.floor(state.score / 10);
+
+    // Star animation
+    state.stars.forEach(s => {
+        s.y += currentSpeed;
+        if (s.y > 700) s.y = 0;
+    });
+
+    // Enemy logic
+    if (Math.random() < 0.03) {
+        enemies.push({ x: Math.floor(Math.random()*4)*100 + 25, y: -100, color: '#ff0055' });
+    }
+
+    for (let i = enemies.length - 1; i >= 0; i--) {
+        enemies[i].y += currentSpeed;
+        
+        // Collision detection using AABB
+        if (player.x < enemies[i].x + 45 && player.x + 45 > enemies[i].x &&
+            player.y < enemies[i].y + 80 && player.y + 80 > enemies[i].y) {
+            state.over = true;
+            document.getElementById('game-over').style.display = 'block';
+        }
+
+        if (enemies[i].y > 750) enemies.splice(i, 1);
+    }
+    
+    state.speed += 0.001; // Gradual difficulty
+}
+
+
+
+function draw() {
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0,0,400,700);
+
+    // Draw Stars
+    ctx.fillStyle = "#fff";
+    state.stars.forEach(s => ctx.fillRect(s.x, s.y, s.s, s.s));
+
+    // Draw Lanes
+    ctx.strokeStyle = "rgba(0, 255, 255, 0.2)";
+    ctx.setLineDash([20, 30]);
+    for(let i=1; i<4; i++) {
+        ctx.beginPath();
+        ctx.moveTo(i*100, 0); ctx.lineTo(i*100, 700);
+        ctx.stroke();
+    }
+
+    // Draw Entities
+    enemies.forEach(e => drawCar(e.x, e.y, e.color, false));
+    drawCar(player.x, player.y, "#00ffff", true);
+
+    if (!state.over) requestAnimationFrame(() => { update(); draw(); });
+}
+
+window.addEventListener('keydown', e => {
+    keys[e.code] = true;
+    if (e.code === 'KeyR' && state.over) location.reload();
+});
+window.addEventListener('keyup', e => keys[e.code] = false);
+
+draw();
+</script>
+</body>
+</html>
